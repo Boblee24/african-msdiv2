@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Crimson_Pro, DM_Sans, JetBrains_Mono } from "next/font/google";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
-import Nav from "@/components/Nav";
 
 const crimsonPro = Crimson_Pro({
   subsets: ["latin"],
@@ -26,25 +25,34 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "African MSDI — Federated Marine Spatial Data Infrastructure",
+  title: "African MSDI - Temporarily Blocked",
   description:
-    "Continental federated portal for hydrographic and ocean data discovery across Africa. IHO S-100 compliant.",
+    "Access to this website is temporarily blocked. Contact the site owner for more information.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  void children;
+
   return (
     <html lang="en">
       <body className={`${crimsonPro.variable} ${dmSans.variable} ${jetBrainsMono.variable} bg-ocean-deepest text-text-primary font-body`}>
-        <div className="block md:hidden fixed inset-0 bg-ocean-deepest text-text-primary items-center justify-center p-4 z-50">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold mb-4">Desktop Only</h1>
-            <p>This application is optimized for desktop viewing. Please access it from a desktop or laptop computer.</p>
+        <main className="min-h-screen px-6 py-10 flex items-center justify-center">
+          <div className="w-full max-w-xl text-center">
+            <p className="label-mono mb-4">Access Notice</p>
+            <h1 className="font-display text-4xl sm:text-5xl font-bold text-text-primary">
+              This website is temporarily blocked.
+            </h1>
+            <p className="mt-5 text-base sm:text-lg text-text-secondary leading-7">
+              Please contact the site owner for further information.
+            </p>
+            <a
+              href="mailto:ayomiposiaborisade6@gmail.com"
+              className="mt-8 inline-flex items-center justify-center rounded-md border border-teal-bright/50 bg-ocean-mid px-5 py-3 text-sm font-semibold text-text-primary transition hover:border-teal-bright hover:bg-ocean-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-bright"
+            >
+              ayomiposiaborisade6@gmail.com
+            </a>
           </div>
-        </div>
-        <div className="hidden md:block">
-          <Nav />
-          <main className="pt-14 h-screen">{children}</main>
-        </div>
+        </main>
       </body>
     </html>
   );
