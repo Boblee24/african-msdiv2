@@ -25,34 +25,15 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "African MSDI - Temporarily Blocked",
-  description:
-    "Access to this website is temporarily blocked. Contact the site owner for more information.",
+  title: "African MSDI - Team Preview",
+  description: "A password-protected team preview for the African Marine Spatial Data Infrastructure prototype.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  void children;
-
   return (
     <html lang="en">
       <body className={`${crimsonPro.variable} ${dmSans.variable} ${jetBrainsMono.variable} bg-ocean-deepest text-text-primary font-body`}>
-        <main className="min-h-screen px-6 py-10 flex items-center justify-center">
-          <div className="w-full max-w-xl text-center">
-            <p className="label-mono mb-4">Access Notice</p>
-            <h1 className="font-display text-4xl sm:text-5xl font-bold text-text-primary">
-              This website is temporarily blocked.
-            </h1>
-            <p className="mt-5 text-base sm:text-lg text-text-secondary leading-7">
-              Please contact the site owner for further information.
-            </p>
-            <a
-              href="mailto:ayomiposiaborisade6@gmail.com"
-              className="mt-8 inline-flex items-center justify-center rounded-md border border-teal-bright/50 bg-ocean-mid px-5 py-3 text-sm font-semibold text-text-primary transition hover:border-teal-bright hover:bg-ocean-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-bright"
-            >
-              ayomiposiaborisade6@gmail.com
-            </a>
-          </div>
-        </main>
+        {children}
       </body>
     </html>
   );
