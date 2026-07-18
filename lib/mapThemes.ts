@@ -6,6 +6,7 @@ type MapTheme = {
   attribution: string;
   background: string;
   maxZoom?: number;
+  labelsUrl?: string;
 };
 
 export const MAP_THEMES: Record<MapThemeId, MapTheme> = {
@@ -16,6 +17,7 @@ export const MAP_THEMES: Record<MapThemeId, MapTheme> = {
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     background: "#2f3f5f",
     maxZoom: 19,
+    labelsUrl: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/{z}/{x}/{y}{r}.png",
   },
   light: {
     label: "Light",
@@ -24,6 +26,7 @@ export const MAP_THEMES: Record<MapThemeId, MapTheme> = {
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     background: "#d8dee6",
     maxZoom: 20,
+    labelsUrl: "https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png",
   },
   dark: {
     label: "Dark",
@@ -32,6 +35,7 @@ export const MAP_THEMES: Record<MapThemeId, MapTheme> = {
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     background: "#101827",
     maxZoom: 20,
+    labelsUrl: "https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png",
   },
   satellite: {
     label: "Satellite",

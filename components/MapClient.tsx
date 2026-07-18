@@ -36,6 +36,7 @@ export default function MapClient({ datasets, submissions, onPointClick, adminVi
   const containerRef = useRef<HTMLDivElement>(null);
   const leafletRef = useRef<import("leaflet").Map | null>(null);
   const tileLayerRef = useRef<import("leaflet").TileLayer | null>(null);
+  const labelLayerRef = useRef<import("leaflet").TileLayer | null>(null);
   const initializedRef = useRef(false);
   const zoomHostRef = useRef<HTMLDivElement | null>(null);
 
@@ -115,7 +116,7 @@ L.DomEvent.disableClickPropagation(zoomHost);
 L.DomEvent.disableScrollPropagation(zoomHost);
 cleanupZoomDrag = makeDraggable(zoomHost, btnDrag, "african_msdi_zoom_control_pos");
 
-      setBaseLayer(L, map, mapTheme, tileLayerRef, containerRef);
+      setBaseLayer(L, map, mapTheme, tileLayerRef, labelLayerRef, containerRef);
       leafletRef.current = map;
     });
 
@@ -135,7 +136,15 @@ cleanupZoomDrag = makeDraggable(zoomHost, btnDrag, "african_msdi_zoom_control_po
         leafletRef.current = null;
       }
 
-      tileLayerRef.current = null;
+      if (tileLayerRef.current) {
+        tileLayerRef.current.remove();
+        tileLayerRef.current = null;
+      }
+
+      if (labelLayerRef.current) {
+        labelLayerRef.current.remove();
+        labelLayerRef.current = null;
+      }
     };
   }, []);
 
@@ -145,7 +154,7 @@ cleanupZoomDrag = makeDraggable(zoomHost, btnDrag, "african_msdi_zoom_control_po
 
     import("leaflet").then((L) => {
       if (!leafletRef.current) return;
-      setBaseLayer(L, map, mapTheme, tileLayerRef, containerRef);
+      setBaseLayer(L, map, mapTheme, tileLayerRef, labelLayerRef, containerRef);
     });
   }, [mapTheme]);
 
@@ -205,6 +214,7 @@ function setBaseLayer(
   map: import("leaflet").Map,
   themeId: MapThemeId,
   tileLayerRef: { current: import("leaflet").TileLayer | null },
+  labelLayerRef: { current: import("leaflet").TileLayer | null },
   containerRef: { current: HTMLDivElement | null },
 ) {
   const theme = MAP_THEMES[themeId] ?? MAP_THEMES.voyager;
@@ -214,6 +224,11 @@ function setBaseLayer(
     tileLayerRef.current = null;
   }
 
+  if (labelLayerRef.current) {
+    map.removeLayer(labelLayerRef.current);
+    labelLayerRef.current = null;
+  }
+
   const layer = L.tileLayer(theme.url, {
     attribution: `${theme.attribution} | African MSDI`,
     maxZoom: theme.maxZoom ?? 19,
@@ -221,6 +236,17 @@ function setBaseLayer(
 
   layer.addTo(map);
   tileLayerRef.current = layer;
+
+  if (theme.labelsUrl) {
+    const labels = L.tileLayer(theme.labelsUrl, {
+      attribution: "",
+      maxZoom: theme.maxZoom ?? 19,
+      pane: "overlayPane",
+    });
+    labels.addTo(map);
+    labelLayerRef.current = labels;
+  }
+
   containerRef.current?.style.setProperty("--map-bg", theme.background);
 }
 
