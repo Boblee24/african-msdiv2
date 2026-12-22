@@ -1,39 +1,41 @@
-import type { Metadata } from "next";
-import { Crimson_Pro, DM_Sans, JetBrains_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Alegreya_Sans, JetBrains_Mono } from "next/font/google";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
+import Nav from "@/components/Nav";
+import Water from "@/components/Water";
 
-const crimsonPro = Crimson_Pro({
+const sans = Alegreya_Sans({
   subsets: ["latin"],
-  weight: ["400", "600", "700"],
+  weight: ["400", "500", "700", "900"],
+  style: ["normal", "italic"],
   display: "swap",
-  variable: "--font-display",
+  variable: "--nf-sans",
 });
 
-const dmSans = DM_Sans({
+const mono = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
+  weight: ["400", "600"],
   display: "swap",
-  variable: "--font-body",
-});
-
-const jetBrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  display: "swap",
-  variable: "--font-mono",
+  variable: "--nf-mono",
 });
 
 export const metadata: Metadata = {
-  title: "African MSDI - Team Preview",
-  description: "A password-protected team preview for the African Marine Spatial Data Infrastructure prototype.",
+  title: { default: "African MSDI", template: "%s · African MSDI" },
+  description:
+    "Prototype of a federated marine spatial data infrastructure for Africa: one chart over the hydrographic data of Nigeria, Kenya and South Africa.",
 };
+
+export const viewport: Viewport = { themeColor: "#f1faf6" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={`${crimsonPro.variable} ${dmSans.variable} ${jetBrainsMono.variable} bg-ocean-deepest text-text-primary font-body`}>
-        {children}
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+      <body>
+        <a href="#main" className="skip-link">Skip to content</a>
+        <Water />
+        <Nav />
+        <main id="main" className="relative z-10">{children}</main>
       </body>
     </html>
   );

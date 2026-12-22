@@ -1,123 +1,92 @@
-"use client";
+import Link from "next/link";
+import { ALL_SEED_POINTS } from "@/lib/seedData";
+import { NODES } from "@/lib/nodes";
 
-import { useState, useEffect, useCallback } from "react";
-import dynamic from "next/dynamic";
-import FilterPanel from "@/components/FilterPanel";
-import ApiPanel    from "@/components/ApiPanel";
-import type { DataPoint, CsbSubmission } from "@/lib/db";
-import { useMapTheme } from "@/hooks/useMapTheme";
+const SCALE_MAX = 60;
+const TICKS = [0, 20, 40, 60];
 
-const MapClient = dynamic(() => import("@/components/MapClient"), {
-  ssr: false,
-  loading: () => (
-    <div className="w-full h-full flex flex-col items-center justify-center gap-4 bg-ocean-deep">
-      <div className="w-10 h-10 rounded-full border-2 border-teal-dim border-t-teal-bright"
-        style={{ animation: "spin 1s linear infinite" }} />
-      <span className="font-mono text-sm text-text-muted">Initialising African MSDI…</span>
-    </div>
-  ),
-});
-
-type Filters  = { country: string; confidence: string; source: string };
-type Selected = { type: "dataset" | "csb"; item: DataPoint | CsbSubmission } | null;
-type CsbStats = { total: number; validated: number; flagged: number; rejected: number };
-
-export default function DiscoveryPortal() {
-  const { mapTheme, setMapTheme } = useMapTheme();
-  const [all,       setAll]       = useState<DataPoint[]>([]);
-  const [subs,      setSubs]      = useState<CsbSubmission[]>([]);
-  const [csbStats,  setCsbStats]  = useState<CsbStats>({ total: 0, validated: 0, flagged: 0, rejected: 0 });
-  const [filtered,  setFiltered]  = useState<DataPoint[]>([]);
-  const [filters,   setFilters]   = useState<Filters>({ country: "all", confidence: "all", source: "all" });
-  const [selected,  setSelected]  = useState<Selected>(null);
-  const [adminView, setAdminView] = useState(false);
-  const [error,     setError]     = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch("/api/datasets")
-      .then((r) => r.json())
-      .then((d) => {
-        setAll(d.datasets ?? []);
-        setSubs(d.submissions ?? []);
-        setCsbStats(d.csbStats ?? { total: 0, validated: 0, flagged: 0, rejected: 0 });
-        setFiltered(d.datasets ?? []);
-      })
-      .catch(() => setError("Cannot connect to database. Add DATABASE_URL to .env.local then run: npm run seed"));
-  }, []);
-
-  useEffect(() => {
-    let r = [...all];
-    if (filters.country    !== "all") r = r.filter((d) => d.node_code        === filters.country);
-    if (filters.confidence !== "all") r = r.filter((d) => d.confidence_level === filters.confidence);
-    if (filters.source     !== "all") r = r.filter((d) => d.data_source      === filters.source);
-    setFiltered(r);
-  }, [filters, all]);
-
-  const handleClick = useCallback((data: Selected) => setSelected(data), []);
-
-  const stats = {
-    nigeria: all.filter((d) => d.node_code === "NG").length,
-    kenya:   all.filter((d) => d.node_code === "KE").length,
-    sa:      all.filter((d) => d.node_code === "ZA").length,
-    csb:     csbStats.validated,
-    csbFlagged: csbStats.flagged,
-  };
-
+export default function LandingPage() {
   return (
-    <div className="relative w-full h-full overflow-hidden">
-
-      {/* Error banner */}
-      {error && (
-        <div className="absolute top-0 inset-x-0 z-50 px-4 py-2.5 font-mono text-xs"
-          style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.35)", borderTop: "none", color: "#fca5a5" }}>
-          ⚠ {error}
+    <>
+      <section className="flex min-h-svh flex-col justify-center px-5 pb-28 pt-24 sm:px-10 lg:px-16">
+        <h1 className="font-black italic leading-[0.86] tracking-[-0.02em] [word-spacing:0.08em] text-[clamp(3.6rem,15vw,14.5rem)]">
+          <span data-water-line className="block w-fit whitespace-nowrap">One chart</span>{" "}
+          <span data-water-line className="block w-fit whitespace-nowrap">of Africa’s</span>{" "}
+          <span data-water-line className="block w-fit whitespace-nowrap">seabed</span>
+        </h1>
+        <div className="mt-10 flex max-w-5xl flex-col gap-6 sm:flex-row sm:items-center sm:gap-12">
+          <p className="max-w-[34rem] text-xl font-medium leading-snug sm:text-2xl">
+            Nigeria, Kenya and South Africa each keep their own depth surveys.
+            This prototype searches all three from one place, and the data never changes hands.
+          </p>
+          <Link href="/map" className="btn shrink-0 text-lg">Open the chart</Link>
         </div>
-      )}
+      </section>
 
-      {/* Leaflet map — full bleed background */}
-      <MapClient
-        datasets={filtered}
-        submissions={subs}
-        onPointClick={handleClick}
-        adminView={adminView}
-        mapTheme={mapTheme}
-      />
-
-      {/* Filter + legend + toggle */}
-      <FilterPanel
-        filters={filters}
-        onChange={setFilters}
-        stats={stats}
-        adminView={adminView}
-        onAdminToggle={() => setAdminView((v) => !v)}
-        mapTheme={mapTheme}
-        onMapThemeChange={setMapTheme}
-      />
-
-      {/* Centre title card */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-400 text-center pointer-events-none px-5 py-2.5 rounded-xl"
-        style={{ background: "rgba(6,13,26,0.88)", border: "1px solid rgba(14,165,233,0.35)", backdropFilter: "blur(12px)" }}>
-        <p className="font-display text-lg font-bold text-text-primary">
-          Federated African Marine Spatial Data Infrastructure
+      <section className="px-5 pb-24 pt-[38vh] text-foam sm:px-10 lg:px-16">
+        <h2 className="max-w-3xl text-[clamp(2.5rem,6vw,5rem)] font-black italic leading-[0.98] [word-spacing:0.06em]">
+          Sixty soundings, three coasts
+        </h2>
+        <p className="mt-5 max-w-xl text-xl text-lagoon">
+          Every line is a reading from the prototype’s sample data, lowered to its depth in metres and
+          ordered west to east.
         </p>
-        <p className="label-mono text-text-muted mt-0.5">
-          DISCOVERY PORTAL · IHO S-100 COMPLIANT · 3 NATIONAL NODES
-        </p>
-      </div>
 
-      {/* Bottom hint */}
-      {!selected && (
-        <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-400 pointer-events-none px-4 py-1.5 rounded-full text-xs text-text-muted whitespace-nowrap"
-          style={{ background: "rgba(6,13,26,0.85)", border: "1px solid rgba(14,165,233,0.15)", backdropFilter: "blur(8px)" }}>
-          Click any marker to inspect · Use filters to explore nodes
+        <div className="mt-16 grid gap-16 lg:grid-cols-3 lg:gap-10">
+          {NODES.map((node) => {
+            const points = ALL_SEED_POINTS.filter((p) => p.node_code === node.code).sort((a, b) => a.lon - b.lon);
+            const depths = points.map((p) => p.depth_m);
+            return (
+              <figure key={node.code}>
+                <figcaption className="mb-5">
+                  <span className="block text-3xl font-black italic" style={{ color: node.glow }}>{node.place}</span>
+                  <span className="text-lagoon">
+                    {node.country}, {node.office}. {Math.min(...depths)} to {Math.max(...depths)} m
+                  </span>
+                </figcaption>
+                <div className="relative h-80 pl-8" role="img"
+                  aria-label={`${points.length} depth readings off ${node.place}: ${depths.join(", ")} metres`}>
+                  {TICKS.map((t) => (
+                    <div key={t} className="absolute inset-x-0 flex items-center gap-2 text-sm text-lagoon"
+                      style={{ top: `${(t / SCALE_MAX) * 100}%`, transform: "translateY(-50%)" }}>
+                      <span className="w-6 text-right tabular-nums">{t}</span>
+                      <span className={`h-px flex-1 ${t === 0 ? "bg-lagoon" : "bg-lagoon/20"}`} />
+                    </div>
+                  ))}
+                  <div className="flex h-full justify-between">
+                    {points.map((p) => (
+                      <div key={p.dataset_id} className="lead relative w-px"
+                        style={{ height: `${(p.depth_m / SCALE_MAX) * 100}%`, background: `linear-gradient(transparent, ${node.glow})` }}>
+                        <span className="absolute left-1/2 top-full -translate-x-1/2 text-[13px] font-bold italic leading-tight tabular-nums"
+                          style={{ color: node.glow }}>
+                          {Math.round(p.depth_m)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </figure>
+            );
+          })}
         </div>
-      )}
+      </section>
 
-      {/* S-100 API panel */}
-      <div className="absolute inset-y-0 right-0 overflow-hidden transition-[width] duration-300"
-        style={{ width: selected ? "380px" : "0", zIndex: 450 }}>
-        <ApiPanel selected={selected} onClose={() => setSelected(null)} />
-      </div>
-    </div>
+      <section className="px-5 pb-32 pt-28 text-foam sm:px-10 lg:px-16">
+        <h2 className="max-w-4xl text-[clamp(2.5rem,6vw,5rem)] font-black italic leading-[0.98] [word-spacing:0.06em]">
+          Most of the seabed still needs measuring
+        </h2>
+        <p className="mt-5 max-w-xl text-xl text-lagoon">
+          Tugs and ferries already cross these waters every day. Fitted with a small recorder, they can send
+          depth readings as they go. Each one is checked against nearby surveys before it reaches the chart.
+        </p>
+        <div className="mt-10 flex flex-wrap gap-4">
+          <Link href="/submit" className="btn bg-foam text-ink">Send a test ping</Link>
+          <Link href="/architecture" className="btn btn-line">See how it connects</Link>
+        </div>
+        <p className="mt-28 max-w-xl text-base text-lagoon">
+          Research prototype with simulated survey data. Not for navigation.
+        </p>
+      </section>
+    </>
   );
 }
