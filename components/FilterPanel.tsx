@@ -27,7 +27,7 @@ export default function FilterPanel({ filters, onChange, counts, csb, navyView, 
         Filters and key <span aria-hidden="true">{open ? "−" : "+"}</span>
       </button>
 
-      <div className={`${open ? "block" : "hidden"} max-h-[calc(100dvh-9rem)] overflow-y-auto p-4 pt-1 md:block md:pt-4`}>
+      <div className={`${open ? "block" : "hidden"} scroll-inset max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-2xl p-4 pt-1 md:block md:pt-4`}>
         <h2 className="text-xl font-black italic">Survey offices</h2>
         <ul className="-mx-2 mt-1">
           {NODES.map((n) => {
