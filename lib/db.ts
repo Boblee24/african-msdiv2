@@ -8,7 +8,18 @@ export const sql = neon(process.env.DATABASE_URL);
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
-export async function initDb() {
+let ready: Promise<void> | null = null;
+
+/** Create the tables once per server instance rather than on every request. */
+export function initDb() {
+  ready ??= createTables().catch((error) => {
+    ready = null;
+    throw error;
+  });
+  return ready;
+}
+
+async function createTables() {
   await sql`
     CREATE TABLE IF NOT EXISTS datasets (
       id            SERIAL PRIMARY KEY,

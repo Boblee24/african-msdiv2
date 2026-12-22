@@ -5,31 +5,39 @@ import {
   getPointsWithinRadius,
 } from "@/lib/mlValidation";
 
+// The portal is public, so cap how fast anyone can fill the table.
+const MAX_PINGS_PER_MINUTE = 60;
+
+const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
+
 export async function POST(request: Request) {
   try {
-    await initDb();
-
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") return bad("Body must be JSON");
     const { vessel_id, lat, lon, depth_m, reading_datetime } = body;
 
-    // Basic input validation
-    if (!vessel_id || lat === undefined || lon === undefined || depth_m === undefined) {
-      return NextResponse.json(
-        { error: "Missing required fields: vessel_id, lat, lon, depth_m" },
-        { status: 400 }
-      );
+    if (typeof vessel_id !== "string" || !/^[\w .\-]{1,100}$/.test(vessel_id)) {
+      return bad("vessel_id must be 1-100 letters, digits, spaces, dots or dashes");
     }
 
     const latNum = parseFloat(lat);
     const lonNum = parseFloat(lon);
     const depthNum = parseFloat(depth_m);
-
-    if (isNaN(latNum) || isNaN(lonNum) || isNaN(depthNum)) {
-      return NextResponse.json(
-        { error: "lat, lon, depth_m must be valid numbers" },
-        { status: 400 }
-      );
+    if (!(Math.abs(latNum) <= 90) || !(Math.abs(lonNum) <= 180)) {
+      return bad("lat must be within ±90 and lon within ±180");
     }
+    if (!(Math.abs(depthNum) <= 12000)) return bad("depth_m must be a number within ±12000");
+
+    const reading = reading_datetime ? new Date(reading_datetime) : new Date();
+    if (isNaN(reading.getTime())) return bad("reading_datetime must be a valid date");
+
+    await initDb();
+
+    const [{ recent }] = await sql`
+      SELECT COUNT(*)::int AS recent FROM csb_submissions
+      WHERE created_at > NOW() - INTERVAL '1 minute'
+    `;
+    if (recent >= MAX_PINGS_PER_MINUTE) return bad("Too many pings right now. Try again in a minute.", 429);
 
     // Fetch all existing validated official points for context
     const existingPoints = await sql`
@@ -62,7 +70,7 @@ export async function POST(request: Request) {
     const validation = validateDepthReading(depthNum, latNum, lonNum, nearbyPoints);
 
     // Save to database (rejected points still logged for audit)
-    const rdDatetime = reading_datetime || new Date().toISOString();
+    const rdDatetime = reading.toISOString();
 
     const inserted = await sql`
       INSERT INTO csb_submissions (
