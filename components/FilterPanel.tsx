@@ -1,218 +1,102 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState } from "react";
 import { MAP_THEME_OPTIONS, type MapThemeId } from "@/lib/mapThemes";
+import { CSB_COLORS, NODES, type NodeCode } from "@/lib/nodes";
 
-type Filters = { country: string; confidence: string; source: string };
+export type Filters = { country: "all" | NodeCode; source: "all" | "survey" | "voo" };
+
 type Props = {
   filters: Filters;
   onChange: (f: Filters) => void;
-  stats: { nigeria: number; kenya: number; sa: number; csb: number; csbFlagged: number };
-  adminView: boolean;
-  onAdminToggle: () => void;
+  counts: Record<NodeCode, number>;
+  csb: { validated: number; flagged: number };
+  navyView: boolean;
+  onNavyView: (v: boolean) => void;
   mapTheme: MapThemeId;
-  onMapThemeChange: (theme: MapThemeId) => void;
+  onMapTheme: (theme: MapThemeId) => void;
 };
 
-type SectionKey = "legend" | "mode" | "stats";
-
-export default function FilterPanel({
-  filters,
-  onChange,
-  stats,
-  adminView,
-  onAdminToggle,
-  mapTheme,
-  onMapThemeChange,
-}: Props) {
-  const set = (k: keyof Filters, v: string) => onChange({ ...filters, [k]: v });
-  const [openSection, setOpenSection] = useState<SectionKey | null>(null);
-  const isOpen = (key: SectionKey) => openSection === key;
-  const toggle = (key: SectionKey) => {
-    setOpenSection((current) => (current === key ? null : key));
-  };
+export default function FilterPanel({ filters, onChange, counts, csb, navyView, onNavyView, mapTheme, onMapTheme }: Props) {
+  const [open, setOpen] = useState(false); // small screens only
 
   return (
-    <div className="absolute top-3 left-3 z-500 w-56 flex flex-col gap-2">
-      <div className="glass-dark overflow-hidden">
-        <div className="px-3.5 py-2.5 border-b border-[rgba(14,165,233,0.15)]">
-          <span className="label-mono text-teal-bright">Filter Datasets</span>
-        </div>
-        <div className="p-3 flex flex-col gap-3">
-          <Select label="Map theme" value={mapTheme} onChange={(v) => onMapThemeChange(v as MapThemeId)}
-            options={MAP_THEME_OPTIONS}
-          />
-          <Select label="Country node" value={filters.country} onChange={(v) => set("country", v)}
-            options={[
-              { value: "all", label: "All nodes" },
-              { value: "NG", label: "Nigeria (NHA)" },
-              { value: "KE", label: "Kenya (KMA)" },
-              { value: "ZA", label: "South Africa (SANHO)" },
-            ]}
-          />
-          <Select label="Confidence" value={filters.confidence} onChange={(v) => set("confidence", v)}
-            options={[
-              { value: "all", label: "All levels" },
-              { value: "high", label: "High (official)" },
-            ]}
-          />
-          <Select label="Data source" value={filters.source} onChange={(v) => set("source", v)}
-            options={[
-              { value: "all", label: "All sources" },
-              { value: "official_survey", label: "Official survey" },
-              { value: "crowdsourced_bathymetry", label: "VOO Edge-Node" },
-            ]}
-          />
-        </div>
-      </div>
+    <section aria-label="Chart controls" className="absolute left-3 top-6 z-[450] w-[17.5rem] max-w-[calc(100vw-5rem)] rounded-2xl bg-foam shadow-[0_6px_24px_rgb(3_34_43/0.22)]">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        className="flex w-full items-center justify-between px-4 py-2.5 font-bold md:hidden">
+        Filters and key <span aria-hidden="true">{open ? "−" : "+"}</span>
+      </button>
 
-      <Accordion
-        title="Legend"
-        open={isOpen("legend")}
-        onToggle={() => toggle("legend")}
-      >
-        <div className="p-3.5 flex flex-col gap-1.5">
-          <LegendDot color="#22c55e" label="Nigeria / NHA" count={stats.nigeria} />
-          <LegendDot color="#60a5fa" label="Kenya / KMA" count={stats.kenya} />
-          <LegendDot color="#f87171" label="South Africa / SANHO" count={stats.sa} />
-          <div className="h-px bg-[rgba(14,165,233,0.15)] my-1" />
-          <LegendDot color="#fb923c" label="VOO - Validated" count={stats.csb} small />
-          <LegendDot color="#94a3b8" label="VOO - Flagged" count={stats.csbFlagged} small />
-        </div>
-      </Accordion>
+      <div className={`${open ? "block" : "hidden"} max-h-[calc(100dvh-9rem)] overflow-y-auto p-4 pt-1 md:block md:pt-4`}>
+        <h2 className="text-xl font-black italic">Survey offices</h2>
+        <ul className="-mx-2 mt-1">
+          {NODES.map((n) => {
+            const on = filters.country === n.code;
+            return (
+              <li key={n.code}>
+                <button type="button" aria-pressed={on}
+                  onClick={() => onChange({ ...filters, country: on ? "all" : n.code })}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left ${on ? "bg-ink text-foam" : "hover:bg-shallow"}`}>
+                  <span className="size-3.5 shrink-0 rounded-full border-2 border-white" style={{ background: n.color }} />
+                  <span className="flex-1 leading-tight">{n.country} <span className="opacity-75">{n.office}</span></span>
+                  <span className="font-bold tabular-nums">{counts[n.code]}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
 
-      <Accordion
-        title={adminView ? "Navy / Military" : "Public / Commercial"}
-        open={isOpen("mode")}
-        onToggle={() => toggle("mode")}
-        shellClassName="rounded-xl transition-all duration-300 backdrop-blur-md overflow-hidden"
-        shellStyle={{
-          background: adminView ? "rgba(239,68,68,0.07)" : "rgba(6,13,26,0.93)",
-          border: `1px solid ${adminView ? "rgba(239,68,68,0.5)" : "rgba(14,165,233,0.18)"}`,
-        }}
-        headerRight={<Toggle checked={adminView} onChange={onAdminToggle} danger={adminView} />}
-      >
-        <div className="px-3.5 pb-3.5">
-          <p className={`text-[11px] leading-relaxed border-t pt-2 ${adminView ? "text-[#fca5a5]" : "text-text-muted"}`}
-            style={{ borderColor: "rgba(255,255,255,0.07)" }}>
-            {adminView
-              ? <><strong className="text-node-sa">High-res:</strong> precise 3 d.p. - dense clusters - full depth</>
-              : <><strong className="text-text-secondary">Decimated:</strong> rounded 1 d.p. - sparse - safety layer only</>}
-          </p>
+        <h2 className="mt-4 text-xl font-black italic">Vessel readings</h2>
+        <ul className="mt-1">
+          <VesselKey color={CSB_COLORS.validated} label="Validated" count={csb.validated} />
+          <VesselKey color={CSB_COLORS.flagged} label="Flagged" count={csb.flagged} />
+        </ul>
 
-          {adminView && (
-            <div className="mt-2 px-2 py-0.5 rounded font-mono text-[10px] text-node-sa tracking-[0.05em]"
-              style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)" }}>
-              RESTRICTED - NHO AUTH REQUIRED
-            </div>
-          )}
-        </div>
-      </Accordion>
-
-      <Accordion
-        title="Stats"
-        open={isOpen("stats")}
-        onToggle={() => toggle("stats")}
-      >
-        <div className="p-3">
-          <div className="flex justify-around">
-            <Stat label="Nodes" value="3" color="text-teal-bright" />
-            <Stat label="Points" value={String(stats.nigeria + stats.kenya + stats.sa)} color="text-text-primary" />
-            <Stat label="VOO" value={String(stats.csb)} color="text-csb-orange" />
+        <fieldset className="mt-4">
+          <legend className="text-xl font-black italic">Resolution</legend>
+          <div className="mt-1.5 grid grid-cols-2 rounded-full bg-shallow p-1">
+            {[{ v: false, label: "Public" }, { v: true, label: "Navy" }].map((o) => (
+              <label key={o.label} className="cursor-pointer rounded-full py-1 text-center font-bold has-checked:bg-ink has-checked:text-foam has-focus-visible:outline-3 has-focus-visible:outline-magenta">
+                <input type="radio" name="resolution" className="sr-only" checked={navyView === o.v} onChange={() => onNavyView(o.v)} />
+                {o.label}
+              </label>
+            ))}
           </div>
+          <p className="mt-2 text-base leading-snug text-ink-soft">
+            {navyView
+              ? "Every sounding at full precision. In service this would need a naval login; here it is open for the demo."
+              : "One sounding in three, with depths and positions rounded."}
+          </p>
+        </fieldset>
+
+        <div className="mt-4 grid gap-3">
+          <label className="block text-base font-medium">
+            Show
+            <select className="field mt-1" value={filters.source}
+              onChange={(e) => onChange({ ...filters, source: e.target.value as Filters["source"] })}>
+              <option value="all">Surveys and vessels</option>
+              <option value="survey">Official surveys only</option>
+              <option value="voo">Vessel readings only</option>
+            </select>
+          </label>
+          <label className="block text-base font-medium">
+            Base map
+            <select className="field mt-1" value={mapTheme} onChange={(e) => onMapTheme(e.target.value as MapThemeId)}>
+              {MAP_THEME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </label>
         </div>
-      </Accordion>
-    </div>
-  );
-}
-
-function Accordion({
-  title,
-  open,
-  onToggle,
-  children,
-  headerRight,
-  accent,
-  shellClassName,
-  shellStyle,
-}: {
-  title: string;
-  open: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-  headerRight?: ReactNode;
-  accent?: boolean;
-  shellClassName?: string;
-  shellStyle?: CSSProperties;
-}) {
-  return (
-    <div className={shellClassName ?? "glass-dark overflow-hidden"} style={shellStyle}>
-      <div className="px-3.5 py-2.5 border-b border-[rgba(14,165,233,0.15)] flex items-center gap-2">
-        <button type="button" onClick={onToggle}
-          className="flex items-center gap-2 flex-1 text-left cursor-pointer">
-          <span className={`label-mono ${accent ? "text-teal-bright" : ""}`}>{title}</span>
-          <span className="text-[10px] text-text-muted">{open ? "-" : "+"}</span>
-        </button>
-        {headerRight}
       </div>
-      {open ? children : null}
-    </div>
+    </section>
   );
 }
 
-function Select({ label, value, onChange, options }: {
-  label: string; value: string; onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-}) {
+function VesselKey({ color, label, count }: { color: string; label: string; count: number }) {
   return (
-    <div>
-      <label className="text-[11px] text-text-muted block mb-1">{label}</label>
-      <select value={value} onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-md px-2 py-1.5 text-xs text-text-primary cursor-pointer outline-none"
-        style={{ background: "rgba(15,32,64,0.85)", border: "1px solid rgba(14,165,233,0.18)" }}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value} style={{ background: "#0a1628" }}>{o.label}</option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-function LegendDot({ color, label, count, small }: { color: string; label: string; count: number | null; small?: boolean }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className={`rounded-full shrink-0 ${small ? "w-2 h-2" : "w-2.5 h-2.5"}`}
-        style={{ background: color, boxShadow: `0 0 5px ${color}66` }} />
-      <span className="text-[12px] font-medium text-slate-100 flex-1">{label}</span>
-      {count !== null && (
-        <span className="text-[10px] font-mono font-semibold text-slate-100 px-1.5 py-0.5 rounded"
-          style={{ background: "rgba(15,23,42,0.78)", border: "1px solid rgba(148,163,184,0.28)" }}>{count}</span>
-      )}
-    </div>
-  );
-}
-
-function Toggle({ checked, onChange, danger }: { checked: boolean; onChange: () => void; danger?: boolean }) {
-  return (
-    <button type="button" onClick={onChange} className="relative w-9 h-5 rounded-full border-none cursor-pointer shrink-0 transition-all duration-200"
-      style={{
-        background: checked
-          ? danger
-            ? "linear-gradient(90deg,#b91c1c,#ef4444)"
-            : "linear-gradient(90deg,#0891b2,#0ea5e9)"
-          : "rgba(255,255,255,0.1)",
-      }}>
-      <span className="absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all duration-200"
-        style={{ left: checked ? "18px" : "2px" }} />
-    </button>
-  );
-}
-
-function Stat({ label, value, color }: { label: string; value: string; color: string }) {
-  return (
-    <div className="text-center">
-      <div className={`text-lg font-mono font-bold ${color}`}>{value}</div>
-      <div className="text-[10px] text-text-muted tracking-wider">{label}</div>
-    </div>
+    <li className="flex items-center gap-2.5 py-0.5">
+      <span className="mx-0.5 size-2.5 shrink-0 rotate-45" style={{ background: color }} />
+      <span className="flex-1">{label}</span>
+      <span className="font-bold tabular-nums">{count}</span>
+    </li>
   );
 }
