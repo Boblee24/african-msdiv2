@@ -4,14 +4,14 @@ import { useState, useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { dropAt } from "@/components/Water";
 
-// ── African coastal bounding boxes for realistic auto-generated coordinates ───
+// ── Open-water boxes off the African coast, checked against the basemap: no land inside ──
 const VOO_ZONES = [
-  { name: "Gulf of Guinea (Lagos Approach)",    latMin: 6.30, latMax: 6.55, lonMin: 3.20, lonMax: 3.65, vessels: ["TUG-LAGOS-ATLANTIC-07", "FERRY-BAR BEACH-11", "FERRY-LAGOS-BADAGRY-06"] },
-  { name: "Niger Delta Offshore",               latMin: 5.20, latMax: 5.80, lonMin: 4.80, lonMax: 6.20, vessels: ["TUG-APAPA-DELTA-03", "TUG-PORT-HARCOURT-01"] },
-  { name: "Mombasa Harbour Approach",           latMin: -4.15,latMax: -3.90,lonMin: 39.55,lonMax: 39.80,vessels: ["VOO-MOMBASA-KIUNGA-02"] },
-  { name: "Dar es Salaam Channel",              latMin: -7.00,latMax: -6.70,lonMin: 39.20,lonMax: 39.45,vessels: ["VOO-MOMBASA-KIUNGA-02"] },
-  { name: "Cape Town Table Bay",                latMin: -33.98,latMax:-33.82,lonMin:18.33, lonMax:18.55, vessels: ["VOO-CT-ROBBEN-14"] },
-  { name: "Durban Harbour Approach",            latMin: -29.95,latMax:-29.80,lonMin:31.00, lonMax:31.15, vessels: ["TUG-DURBAN-BLUFF-09"] },
+  { name: "Gulf of Guinea (Lagos Approach)",    latMin: 6.301, latMax: 6.388, lonMin: 3.201, lonMax: 3.649, vessels: ["TUG-LAGOS-ATLANTIC-07", "FERRY-BAR BEACH-11", "FERRY-LAGOS-BADAGRY-06"] },
+  { name: "Niger Delta Offshore",               latMin: 5.202, latMax: 5.777, lonMin: 4.801, lonMax: 5.076, vessels: ["TUG-APAPA-DELTA-03", "TUG-PORT-HARCOURT-01"] },
+  { name: "Mombasa Harbour Approach",           latMin: -4.149, latMax: -4.000, lonMin: 39.736, lonMax: 39.799, vessels: ["VOO-MOMBASA-KIUNGA-02"] },
+  { name: "Dar es Salaam Channel",              latMin: -6.811, latMax: -6.701, lonMin: 39.303, lonMax: 39.449, vessels: ["VOO-MOMBASA-KIUNGA-02"] },
+  { name: "Cape Town Table Bay",                latMin: -33.862, latMax: -33.824, lonMin: 18.331, lonMax: 18.471, vessels: ["VOO-CT-ROBBEN-14"] },
+  { name: "Durban Harbour Approach",            latMin: -29.949, latMax: -29.801, lonMin: 31.068, lonMax: 31.149, vessels: ["TUG-DURBAN-BLUFF-09"] },
 ];
 
 const AUTO_PING_INTERVAL_MS = 4000;
