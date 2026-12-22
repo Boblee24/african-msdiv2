@@ -100,8 +100,31 @@
 }
 
 :root {
+  --ripple-y: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 24'%3E%3Cpath d='M4 0Q8 6 4 12T4 24' fill='none' stroke='%238fdccf' stroke-width='2'/%3E%3C/svg%3E");
+  --ripple-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 8'%3E%3Cpath d='M0 4Q6 8 12 4T24 4' fill='none' stroke='%238fdccf' stroke-width='2'/%3E%3C/svg%3E");
   --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7Q35-5 70 7T140 7V14H0Z'/%3E%3C/svg%3E");
   --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 6'%3E%3Cpath d='M0 3Q5-1 10 3T20 3' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E");
+}
+
+/* Scrollbars: a pill floating on a wavy line. Browsers without the
+   ::-webkit-scrollbar parts get a thin bar in the same colours. */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-track { background: var(--scroll-bg, transparent) var(--ripple-y) center top / 8px 24px repeat-y; }
+::-webkit-scrollbar-track:horizontal { background: var(--scroll-bg, transparent) var(--ripple-x) left center / 24px 8px repeat-x; }
+::-webkit-scrollbar-thumb {
+  min-height: 40px; border: 3px solid transparent; border-radius: 999px;
+  background: var(--color-reef) padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--color-ink); }
+::-webkit-scrollbar-thumb:active { background-color: var(--color-magenta); }
+html { --scroll-bg: var(--color-foam); }
+body { --scroll-bg: transparent; }
+/* Keep the ends of the bar clear of a panel's rounded corners. */
+.scroll-inset::-webkit-scrollbar-track { margin-block: 14px; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--color-reef) transparent; }
 }
 
 /* Leaflet */
