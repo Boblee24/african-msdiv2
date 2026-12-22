@@ -14,7 +14,7 @@ export async function GET(
 
     // Try official dataset first
     const rows = await sql`
-      SELECT * FROM datasets WHERE dataset_id = ${id} LIMIT 1
+      SELECT *, survey_date::text AS survey_date FROM datasets WHERE dataset_id = ${id} LIMIT 1
     `;
 
     if (rows.length > 0) {
@@ -72,8 +72,9 @@ export async function GET(
     }
 
     // Try CSB submission
-    const csbRows = await sql`
-      SELECT * FROM csb_submissions WHERE id = ${parseInt(id)} LIMIT 1
+    const csbId = /^\d{1,9}$/.test(id) ? Number(id) : null;
+    const csbRows = csbId === null ? [] : await sql`
+      SELECT * FROM csb_submissions WHERE id = ${csbId} LIMIT 1
     `;
 
     if (csbRows.length > 0) {

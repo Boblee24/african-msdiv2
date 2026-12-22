@@ -10,26 +10,22 @@ export async function GET(request: Request) {
     const confidence = searchParams.get("confidence");
     const source = searchParams.get("source");
 
-    // Build filtered query
-    let datasets;
-    if (country && country !== "all") {
-      datasets = await sql`
-        SELECT * FROM datasets WHERE node_code = ${country}
-        ORDER BY node_country, id
-      `;
-    } else if (confidence && confidence !== "all") {
-      datasets = await sql`
-        SELECT * FROM datasets WHERE confidence_level = ${confidence}
-        ORDER BY node_country, id
-      `;
-    } else if (source && source !== "all") {
-      datasets = await sql`
-        SELECT * FROM datasets WHERE data_source = ${source}
-        ORDER BY node_country, id
-      `;
-    } else {
-      datasets = await sql`SELECT * FROM datasets ORDER BY node_country, id`;
-    }
+    // Each filter is optional and they combine. survey_date is cast to text so
+    // the driver doesn't shift the day through the server's timezone.
+    const pick = (v: string | null) => (v && v !== "all" ? v : null);
+    const node = pick(country);
+    const level = pick(confidence);
+    const origin = pick(source);
+    const datasets = await sql`
+      SELECT id, dataset_id, node_country, node_code, custodian,
+             survey_date::text AS survey_date, confidence_level, data_source,
+             access_level, lat, lon, depth_m, vertical_datum, horizontal_datum
+      FROM datasets
+      WHERE (${node}::text IS NULL OR node_code = ${node})
+        AND (${level}::text IS NULL OR confidence_level = ${level})
+        AND (${origin}::text IS NULL OR data_source = ${origin})
+      ORDER BY node_country, id
+    `;
 
     // Keep marker payload bounded, but return full-table CSB counts for stats.
     const submissions = await sql`

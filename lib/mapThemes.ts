@@ -1,53 +1,64 @@
-export type MapThemeId = "voyager" | "light" | "dark" | "satellite";
+export type MapThemeId = "ocean" | "streets" | "light" | "dark" | "satellite";
 
 type MapTheme = {
   label: string;
   url: string;
   attribution: string;
   background: string;
-  maxZoom?: number;
+  maxZoom: number;
   labelsUrl?: string;
+  /** Theme that takes over past maxZoom, where this one has no detail left. */
+  closeUp?: MapThemeId;
 };
 
+// All Esri: CARTO's basemaps now need an API key and return watermarked tiles without one.
+const esri = (service: string) =>
+  `https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`;
+
 export const MAP_THEMES: Record<MapThemeId, MapTheme> = {
-  voyager: {
-    label: "Voyager",
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    background: "#2f3f5f",
-    maxZoom: 19,
-    labelsUrl: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/{z}/{x}/{y}{r}.png",
+  ocean: {
+    label: "Ocean floor",
+    url: esri("Ocean/World_Ocean_Base"),
+    labelsUrl: esri("Ocean/World_Ocean_Reference"),
+    attribution: "Tiles &copy; Esri, GEBCO, NOAA, Garmin and others",
+    background: "#a9d3dc",
+    maxZoom: 10,
+    closeUp: "streets",
+  },
+  streets: {
+    label: "Streets",
+    url: esri("World_Street_Map"),
+    attribution: "Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors and others",
+    background: "#a9d3dc",
+    maxZoom: 17,
   },
   light: {
     label: "Light",
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    background: "#d8dee6",
-    maxZoom: 20,
-    labelsUrl: "https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png",
+    url: esri("Canvas/World_Light_Gray_Base"),
+    labelsUrl: esri("Canvas/World_Light_Gray_Reference"),
+    attribution: "Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors and others",
+    background: "#d8dee0",
+    maxZoom: 13,
+    closeUp: "streets",
   },
   dark: {
     label: "Dark",
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    background: "#101827",
-    maxZoom: 20,
-    labelsUrl: "https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png",
+    url: esri("Canvas/World_Dark_Gray_Base"),
+    labelsUrl: esri("Canvas/World_Dark_Gray_Reference"),
+    attribution: "Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors and others",
+    background: "#232227",
+    maxZoom: 13,
+    closeUp: "satellite",
   },
   satellite: {
     label: "Satellite",
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    attribution:
-      "Tiles &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community",
-    background: "#0f172a",
-    maxZoom: 19,
+    url: esri("World_Imagery"),
+    attribution: "Tiles &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+    background: "#0f2a3a",
+    maxZoom: 17,
   },
 };
 
 export const MAP_THEME_OPTIONS = (Object.keys(MAP_THEMES) as MapThemeId[]).map(
   (id) => ({ value: id, label: MAP_THEMES[id].label }),
 );
-

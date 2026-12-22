@@ -1,241 +1,163 @@
 @import "tailwindcss";
 
-/* ── Custom design tokens (Tailwind v4 @theme) ───────────────────────────── */
+/* Colours follow nautical chart conventions: foam and buff paper, blue-green
+   depth tints, magenta for anything the reader should act on. */
 @theme {
-  /* Ocean palette */
-  --color-ocean-deepest: #060d1a;
-  --color-ocean-deep:    #0a1628;
-  --color-ocean-mid:     #0f2040;
-  --color-ocean-surface: #162d52;
-  --color-ocean-edge:    #1e3d6e;
+  --color-foam: #f1faf6;
+  --color-shallow: #d6eee7;
+  --color-lagoon: #8fdccf;
+  --color-reef: #14737c;
+  --color-deep: #0a4a55;
+  --color-abyss: #03222b;
+  --color-ink: #06303a;
+  --color-ink-soft: #35606a;
+  --color-buff: #f3e3b3;
+  --color-magenta: #b3206f;
 
-  /* Teal */
-  --color-teal-bright: #0ea5e9;
-  --color-teal-muted:  #0891b2;
-  --color-teal-dim:    #164e63;
-
-  /* Node colours */
-  --color-node-nigeria: #22c55e;
-  --color-node-kenya:   #60a5fa;
-  --color-node-sa:      #f87171;
-  --color-csb-orange:   #fb923c;
-  --color-csb-flagged:  #94a3b8;
-  --color-sovereign:    #a78bfa;
-
-  /* Text */
-  --color-text-primary:   #e2e8f0;
-  --color-text-secondary: #94a3b8;
-  --color-text-muted:     #475569;
-
-  /* Typography */
-  --font-display: "Crimson Pro", Georgia, serif;
-  --font-body:    "DM Sans", system-ui, sans-serif;
-  --font-mono:    "JetBrains Mono", "Courier New", monospace;
+  --color-node-ng: #1c7a40;
+  --color-node-ke: #2559bd;
+  --color-node-za: #bf3527;
+  --color-voo: #b4540a;
 }
 
-/* ── Base ────────────────────────────────────────────────────────────────── */
+@theme inline {
+  --font-sans: var(--nf-sans), "Trebuchet MS", sans-serif;
+  --font-mono: var(--nf-mono), "Courier New", monospace;
+}
+
 @layer base {
-  *, *::before, *::after { box-sizing: border-box; }
+  html { background: var(--color-lagoon); scroll-behavior: smooth; }
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    line-height: 1.55;
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  button, select, summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-magenta); outline-offset: 2px; }
+  ::selection { background: var(--color-magenta); color: white; }
+}
+
+@layer components {
+  .skip-link {
+    position: fixed; left: 1rem; top: -4rem; z-index: 2000;
+    padding: 0.5rem 1rem; background: var(--color-ink); color: white;
+  }
+  .skip-link:focus { top: 0.5rem; }
+
+  .nav-link { position: relative; padding: 0.375rem 0.5rem; font-size: 1.0625rem; font-weight: 500; }
+  @media (min-width: 640px) { .nav-link { padding-inline: 0.875rem; } }
+  .nav-link::after {
+    content: ""; position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0; height: 6px;
+    background: var(--color-magenta); opacity: 0;
+    mask: var(--squiggle) 0 0 / 20px 6px repeat-x; transition: opacity 0.2s;
+  }
+  .nav-link:hover::after { opacity: 0.45; }
+  .nav-link[aria-current]::after { opacity: 1; animation: squiggle 1.6s linear infinite; }
+
+  /* A band of wave in the current colour, joining a flat panel to the water. */
+  .wave-edge {
+    height: 14px; margin-bottom: -1px; background: currentColor;
+    mask: var(--wave) 0 0 / 140px 14px repeat-x; animation: drift 9s linear infinite;
+  }
+  .wave-down { margin: -1px 0 0; transform: scaleY(-1); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    min-height: 2.875rem; padding: 0.5rem 1.375rem; border-radius: 999px;
+    font-weight: 700; background: var(--color-ink); color: var(--color-foam);
+    transition: background-color 0.2s, transform 0.2s;
+  }
+  .btn:hover:not(:disabled) { background: var(--color-magenta); }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.5; }
+  .btn-line { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }
+  .btn-line:hover:not(:disabled) { background: var(--color-foam); color: var(--color-ink); }
+
+  .field {
+    width: 100%; min-height: 2.5rem; padding: 0.375rem 0.625rem; font-size: 1rem;
+    background: white; color: var(--color-ink); border: 1px solid #8ab5b3; border-radius: 6px;
+  }
+  .sheet { background: var(--color-foam); }
+  .link { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { color: var(--color-magenta); }
+
+  /* Heading is drawn by the water canvas when it is running. */
+  .water-text [data-water-line] { color: transparent; }
+  .water-text [data-water-line]::selection { color: white; }
+
+  /* Lead lines on the landing page */
+  .lead { transform-origin: top; }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .lead { animation: lower linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
+    }
+  }
 }
 
 :root {
-  /* Tailwind v4 spacing utilities use calc(var(--spacing) * n). */
-  --spacing: 0.25rem;
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7Q35-5 70 7T140 7V14H0Z'/%3E%3C/svg%3E");
+  --squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 6'%3E%3Cpath d='M0 3Q5-1 10 3T20 3' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E");
 }
 
+/* Leaflet */
+.leaflet-container { width: 100%; height: 100%; background: var(--map-bg, #a9d3dc); font-family: var(--font-sans); }
+.leaflet-container .leaflet-control-attribution { background: rgb(241 250 246 / 0.88); color: var(--color-ink-soft); font-size: 11px; }
+.leaflet-container .leaflet-control-attribution a { color: var(--color-reef); }
 
-html, body {
-  background-color: var(--color-ocean-deepest);
-  color: var(--color-text-primary);
-  font-family: var(--font-body);
-  -webkit-font-smoothing: antialiased;
-  height: 100%;
+.sounding {
+  display: grid; place-items: center; width: 100%; height: 100%;
+  font: italic 900 21px/1 var(--font-sans); color: var(--tone); white-space: nowrap;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 0 8px #fff;
 }
-
-/* ── Reusable glass panel utility ─────────────────────────────────────────── */
-@layer utilities {
-  .glass {
-    background: rgba(10, 22, 40, 0.88);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(14, 165, 233, 0.18);
-    border-radius: 0.625rem;
-  }
-  .glass-dark {
-    background: rgba(6, 13, 26, 0.93);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(14, 165, 233, 0.18);
-    border-radius: 0.625rem;
-  }
-  .glass-bright {
-    background: rgba(10, 22, 40, 0.88);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(14, 165, 233, 0.4);
-    border-radius: 0.625rem;
-  }
-  .label-mono {
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-text-muted);
-  }
+.sounding sub { font-size: 0.68em; vertical-align: -0.35em; line-height: 0; }
+.sounding:hover { font-size: 25px; }
+.sounding.is-picked { border-radius: 50%; background: white; box-shadow: 0 0 0 3px var(--color-magenta); }
+.voo-dot { display: grid; place-items: center; width: 100%; height: 100%; }
+.voo-dot::after {
+  content: ""; width: 11px; height: 11px; rotate: 45deg; background: var(--tone); border: 2px solid white;
+}
+.voo-dot.is-picked::after { box-shadow: 0 0 0 3px var(--color-magenta); }
+.buoy {
+  position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%;
+  background: var(--tone); color: white; border: 3px solid white; font: 900 19px/1 var(--font-sans);
+  box-shadow: 0 3px 10px rgb(3 34 43 / 0.35);
+}
+.buoy::before, .buoy::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--tone);
+  animation: ring 3.2s ease-out infinite;
+}
+.buoy::after { animation-delay: 1.6s; }
+.buoy b {
+  position: absolute; top: calc(100% + 6px); font-size: 15px; font-style: italic; color: var(--color-ink);
+  white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff;
 }
 
-/* ── Leaflet overrides ───────────────────────────────────────────────────── */
-.leaflet-container {
-  width: 100%;
-  height: 100%;
-  background: var(--map-bg, #162d52) !important;
-}
-.leaflet-popup-content-wrapper {
-  background: #0f2040 !important;
-  border: 1px solid rgba(14, 165, 233, 0.4) !important;
-  border-radius: 8px !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6) !important;
-  color: #e2e8f0 !important;
-  font-family: var(--font-body) !important;
-  max-width: 290px !important;
-}
-.leaflet-popup-tip       { background: #0f2040 !important; }
-.leaflet-popup-content   { margin: 14px 16px !important; font-size: 13px !important; line-height: 1.5 !important; }
-.leaflet-control-attribution {
-  background: rgba(6, 13, 26, 0.85) !important;
-  color: #475569 !important;
-  font-size: 10px !important;
-}
-.leaflet-control-attribution a { color: #0891b2 !important; }
+/* Draggable zoom control */
+.zoom-host { position: absolute; z-index: 440; touch-action: none; }
+.zoom-panel { display: flex; flex-direction: column; background: var(--color-foam); border-radius: 999px; padding: 4px; box-shadow: 0 3px 12px rgb(3 34 43 / 0.25); }
+.zoom-btn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--color-ink); }
+.zoom-btn:hover { background: var(--color-shallow); }
+.zoom-grip { cursor: grab; color: var(--color-ink-soft); }
+.zoom-grip:active { cursor: grabbing; }
 
-/* Draggable zoom control host */
-.leaflet-zoom-draggable {
-  position: absolute;
-  z-index: 900; /* above tiles, below app overlays */
-  top: 70px;
-  right: 12px;
-  touch-action: none;
-}
-.msdi-zoom-control {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  background: rgba(6, 13, 26, 0.92);
-  border: 1px solid rgba(14, 165, 233, 0.24);
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(12px);
-}
-.msdi-zoom-button,
-.msdi-zoom-drag-handle {
-  width: 36px;
-  height: 36px;
-  border: 1px solid rgba(14, 165, 233, 0.2);
-  border-radius: 10px;
-  background: linear-gradient(180deg, rgba(15, 32, 64, 0.96), rgba(10, 22, 40, 0.96));
-  color: #e2e8f0;
-  display: grid;
-  place-items: center;
-  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
-}
-.msdi-zoom-button {
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-}
-.msdi-zoom-button:hover,
-.msdi-zoom-drag-handle:hover {
-  background: linear-gradient(180deg, rgba(22, 45, 82, 0.98), rgba(15, 32, 64, 0.98));
-  border-color: rgba(14, 165, 233, 0.45);
-}
-.msdi-zoom-button:active,
-.msdi-zoom-drag-handle:active {
-  transform: translateY(1px);
-}
-.msdi-zoom-button:focus-visible,
-.msdi-zoom-drag-handle:focus-visible {
-  outline: 2px solid rgba(125, 211, 252, 0.9);
-  outline-offset: 2px;
-}
-.msdi-zoom-drag-handle {
-  cursor: grab;
-}
-.msdi-zoom-drag-handle:active {
-  cursor: grabbing;
-}
-.msdi-zoom-drag-handle span {
-  display: block;
-  width: 14px;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.95);
-  box-shadow: 0 5px 0 rgba(148, 163, 184, 0.95), 0 -5px 0 rgba(148, 163, 184, 0.95);
-}
-  /* ── Custom zoom panel ───────────────────────────────────────────────────── */
-.msdi-zoom-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px;
-  background: rgba(6, 13, 26, 0.92);
-  border: 1px solid rgba(14, 165, 233, 0.24);
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(12px);
-}
+.water-fill { animation: drift 4s linear infinite; mask: var(--wave) 0 0 / 140px 14px repeat-x; }
+.flow { stroke-dasharray: 3 11; stroke-linecap: round; animation: flow 1.6s linear infinite; }
 
-.msdi-zoom-btn {
-  width: 36px;
-  height: 36px;
-  border: 1px solid rgba(14, 165, 233, 0.18);
-  border-radius: 8px;
-  background: linear-gradient(180deg, rgba(15, 32, 64, 0.96), rgba(10, 22, 40, 0.96));
-  color: #94a3b8;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease;
+@keyframes drift { to { mask-position: 140px 0; } }
+@keyframes squiggle { to { mask-position: 20px 0; } }
+@keyframes lower { from { transform: scaleY(0); } }
+@keyframes ring { from { transform: scale(1); opacity: 0.8; } to { transform: scale(2); opacity: 0; } }
+@keyframes flow { to { stroke-dashoffset: -28; } }
+@keyframes panel-in { from { transform: translateX(100%); } }
+@keyframes bob { 50% { transform: translateY(3px) rotate(-1.5deg); } }
+@keyframes ping { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-
-.msdi-zoom-btn:hover {
-  background: linear-gradient(180deg, rgba(22, 45, 82, 0.98), rgba(15, 32, 64, 0.98));
-  border-color: rgba(14, 165, 233, 0.5);
-  color: #e2e8f0;
-}
-
-.msdi-zoom-btn:active {
-  transform: scale(0.93);
-}
-
-.msdi-zoom-btn:focus-visible {
-  outline: 2px solid rgba(125, 211, 252, 0.9);
-  outline-offset: 2px;
-}
-
-.msdi-zoom-grip {
-  cursor: grab;
-  color: #475569;
-  border-style: dashed;
-}
-
-.msdi-zoom-grip:hover {
-  color: #94a3b8;
-  border-style: dashed;
-  border-color: rgba(14, 165, 233, 0.4);
-}
-
-.msdi-zoom-grip:active {
-  cursor: grabbing;
-  transform: none;
-}
-
-/* ── Scrollbar ───────────────────────────────────────────────────────────── */
-::-webkit-scrollbar          { width: 4px; height: 4px; }
-::-webkit-scrollbar-track    { background: #0a1628; }
-::-webkit-scrollbar-thumb    { background: #164e63; border-radius: 2px; }
-
-/* ── Animations ──────────────────────────────────────────────────────────── */
-@keyframes spin     { to { transform: rotate(360deg); } }
-@keyframes fadeUp   { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes blink    { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-@keyframes slideIn  { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }

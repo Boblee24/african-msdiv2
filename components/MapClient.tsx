@@ -1,264 +1,211 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DataPoint, CsbSubmission } from "@/lib/db";
 import { MAP_THEMES, type MapThemeId } from "@/lib/mapThemes";
+import { CSB_COLORS, NODES } from "@/lib/nodes";
+import type { Selected } from "@/components/ReadingPanel";
 
 type MapProps = {
   datasets: DataPoint[];
   submissions: CsbSubmission[];
-  onPointClick: (data: { type: "dataset" | "csb"; item: DataPoint | CsbSubmission }) => void;
-  adminView: boolean;
+  onPick: (data: Selected) => void;
+  selected: Selected | null;
+  country: string;
+  navyView: boolean;
   mapTheme: MapThemeId;
 };
 
-const NODE_COLOURS: Record<string, string> = {
-  NG: "#22c55e",
-  KE: "#60a5fa",
-  ZA: "#f87171",
-};
-const CSB_COLOURS: Record<string, string> = {
-  validated: "#fb923c",
-  flagged: "#94a3b8",
-  rejected: "#6b7280",
+/** Below this zoom a survey is one buoy; from it on, individual soundings. */
+const SOUNDING_ZOOM = 10;
+
+const ICONS = {
+  plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+  grip: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="2"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/><circle cx="15" cy="18" r="2"/></svg>',
 };
 
-function svgMarker(color: string, size: number, ring: boolean): string {
-  const s = size * 3;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 30 30">
-    ${ring ? `<circle cx="15" cy="15" r="13" fill="${color}" fill-opacity="0.2" stroke="${color}" stroke-width="1" stroke-opacity="0.5"/>` : ""}
-    <circle cx="15" cy="15" r="7" fill="${color}" fill-opacity="0.92" stroke="white" stroke-width="0.8" stroke-opacity="0.3"/>
-    <circle cx="15" cy="15" r="3" fill="white" fill-opacity="0.55"/>
-  </svg>`;
+/** Chart style: metres large, decimals small and lowered. */
+function soundingHtml(depth: number, navyView: boolean) {
+  const [whole, part] = depth.toFixed(navyView ? 2 : 1).split(".");
+  return `<span>${whole}<sub>${part}</sub></span>`;
 }
 
-export default function MapClient({ datasets, submissions, onPointClick, adminView, mapTheme }: MapProps) {
+export default function MapClient({ datasets, submissions, onPick, selected, country, navyView, mapTheme }: MapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const leafletRef = useRef<import("leaflet").Map | null>(null);
-  const tileLayerRef = useRef<import("leaflet").TileLayer | null>(null);
-  const labelLayerRef = useRef<import("leaflet").TileLayer | null>(null);
-  const initializedRef = useRef(false);
-  const zoomHostRef = useRef<HTMLDivElement | null>(null);
+  const baseRef = useRef<import("leaflet").LayerGroup | null>(null);
+  // State, not a ref: data often arrives before Leaflet, and markers must wait for both.
+  const [L, setL] = useState<typeof import("leaflet") | null>(null);
+  const [close, setClose] = useState(false);
 
   useEffect(() => {
-    if (!containerRef.current || initializedRef.current) return;
-    initializedRef.current = true;
-
     let mounted = true;
-    let cleanupZoomDrag: (() => void) | null = null;
+    let cleanupDrag: (() => void) | null = null;
 
-    import("leaflet").then((L) => {
-      if (!mounted || !containerRef.current || leafletRef.current) return;
+    import("leaflet").then((mod) => {
+      const container = containerRef.current;
+      if (!mounted || !container) return;
+      const leaflet = mod.default ?? mod;
 
-      const zoomHost = document.createElement("div");
-      zoomHost.className = "leaflet-zoom-draggable";
-
-      const dragHandle = document.createElement("button");
-      dragHandle.type = "button";
-      dragHandle.className = "msdi-zoom-drag-handle";
-      dragHandle.setAttribute("aria-label", "Drag zoom controls");
-      dragHandle.setAttribute("title", "Drag zoom controls");
-      dragHandle.innerHTML = '<span class="msdi-zoom-drag-icon" aria-hidden="true"></span>';
-
-      containerRef.current.appendChild(zoomHost);
-      zoomHostRef.current = zoomHost;
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      delete (L.Icon.Default.prototype as any)._getIconUrl;
-      L.Icon.Default.mergeOptions({
-        iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png",
-        iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png",
-        shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",
-      });
-
-      const map = L.map(containerRef.current, {
+      const map = leaflet.map(container, {
         center: [2, 22],
         zoom: 4,
         zoomControl: false,
-        attributionControl: true,
         minZoom: 2,
         maxZoom: 17,
+        worldCopyJump: true,
       });
+      map.fitBounds([[-36, 0], [12, 44]]);
+      map.on("zoomend", () => setClose(map.getZoom() >= SOUNDING_ZOOM));
 
-      // Build fully custom 3-button zoom panel
-const zoomPanel = document.createElement("div");
-zoomPanel.className = "msdi-zoom-panel";
+      const host = document.createElement("div");
+      host.className = "zoom-host";
+      const panel = document.createElement("div");
+      panel.className = "zoom-panel";
+      const button = (label: string, icon: string, onClick?: () => void) => {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "zoom-btn";
+        el.title = label;
+        el.setAttribute("aria-label", label);
+        el.innerHTML = icon;
+        if (onClick) el.addEventListener("click", onClick);
+        panel.appendChild(el);
+        return el;
+      };
+      button("Zoom in", ICONS.plus, () => map.zoomIn());
+      const grip = button("Drag to move zoom control", ICONS.grip);
+      grip.classList.add("zoom-grip");
+      grip.tabIndex = -1;
+      button("Zoom out", ICONS.minus, () => map.zoomOut());
+      host.appendChild(panel);
+      container.appendChild(host);
+      leaflet.DomEvent.disableClickPropagation(host);
+      leaflet.DomEvent.disableScrollPropagation(host);
+      cleanupDrag = makeDraggable(host, grip, "african_msdi_zoom_control_pos");
 
-const btnIn = document.createElement("button");
-btnIn.type = "button";
-btnIn.className = "msdi-zoom-btn";
-btnIn.setAttribute("aria-label", "Zoom in");
-btnIn.setAttribute("title", "Zoom in");
-btnIn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
-btnIn.addEventListener("click", (e) => { e.stopPropagation(); map.zoomIn(); });
-
-const btnDrag = document.createElement("button");
-btnDrag.type = "button";
-btnDrag.className = "msdi-zoom-btn msdi-zoom-grip";
-btnDrag.setAttribute("aria-label", "Drag to move zoom control");
-btnDrag.setAttribute("title", "Drag zoom controls");
-btnDrag.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="7" r="1.5"/><circle cx="15" cy="7" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17" r="1.5"/><circle cx="15" cy="17" r="1.5"/></svg>`;
-
-const btnOut = document.createElement("button");
-btnOut.type = "button";
-btnOut.className = "msdi-zoom-btn";
-btnOut.setAttribute("aria-label", "Zoom out");
-btnOut.setAttribute("title", "Zoom out");
-btnOut.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
-btnOut.addEventListener("click", (e) => { e.stopPropagation(); map.zoomOut(); });
-
-zoomPanel.appendChild(btnIn);
-zoomPanel.appendChild(btnDrag);
-zoomPanel.appendChild(btnOut);
-zoomHost.appendChild(zoomPanel);
-
-L.DomEvent.disableClickPropagation(zoomHost);
-L.DomEvent.disableScrollPropagation(zoomHost);
-cleanupZoomDrag = makeDraggable(zoomHost, btnDrag, "african_msdi_zoom_control_pos");
-
-      setBaseLayer(L, map, mapTheme, tileLayerRef, labelLayerRef, containerRef);
       leafletRef.current = map;
+      setL(leaflet);
     });
 
+    const container = containerRef.current;
     return () => {
       mounted = false;
-      initializedRef.current = false;
-      cleanupZoomDrag?.();
-      cleanupZoomDrag = null;
-
-      if (zoomHostRef.current) {
-        zoomHostRef.current.remove();
-        zoomHostRef.current = null;
-      }
-
-      if (leafletRef.current) {
-        leafletRef.current.remove();
-        leafletRef.current = null;
-      }
-
-      if (tileLayerRef.current) {
-        tileLayerRef.current.remove();
-        tileLayerRef.current = null;
-      }
-
-      if (labelLayerRef.current) {
-        labelLayerRef.current.remove();
-        labelLayerRef.current = null;
-      }
+      cleanupDrag?.();
+      leafletRef.current?.remove();
+      leafletRef.current = null;
+      baseRef.current = null;
+      container?.replaceChildren();
+      setL(null);
     };
   }, []);
 
   useEffect(() => {
     const map = leafletRef.current;
-    if (!map) return;
+    if (L && map) setBaseLayer(L, map, mapTheme, baseRef, containerRef);
+  }, [L, mapTheme]);
 
-    import("leaflet").then((L) => {
-      if (!leafletRef.current) return;
-      setBaseLayer(L, map, mapTheme, tileLayerRef, labelLayerRef, containerRef);
-    });
-  }, [mapTheme]);
+  // Choosing an office flies to its survey; clearing it goes back out.
+  const previousCountry = useRef(country);
+  useEffect(() => {
+    const map = leafletRef.current;
+    if (!L || !map || previousCountry.current === country) return;
+    previousCountry.current = country;
+    const points = datasets.filter((d) => d.node_code === country);
+    if (points.length) flyToSurvey(L, map, points);
+    else map.flyToBounds([[-36, 0], [12, 44]], { duration: 1.4 });
+  }, [L, country, datasets]);
 
   useEffect(() => {
     const map = leafletRef.current;
-    if (!map) return;
+    if (!L || !map) return;
+    const layer = L.layerGroup().addTo(map);
 
-    import("leaflet").then((L) => {
-      if (!leafletRef.current) return;
+    const add = (lat: number, lon: number, size: number, html: string, title: string, z: number, onClick: () => void) => {
+      const icon = L.divIcon({ html, className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+      const marker = L.marker([lat, lon], { icon, title, alt: title, zIndexOffset: z });
+      marker.on("click", onClick);
+      marker.addTo(layer);
+    };
 
-      map.eachLayer((layer) => {
-        if (layer instanceof L.Marker) map.removeLayer(layer);
-      });
+    submissions.forEach((sub) => {
+      if (sub.validation_status === "rejected") return;
+      const picked = selected?.type === "csb" && selected.item.id === sub.id;
+      add(Number(sub.lat), Number(sub.lon), 24,
+        `<div class="voo-dot${picked ? " is-picked" : ""}" style="--tone:${CSB_COLORS[sub.validation_status]}"></div>`,
+        `Vessel reading, ${Number(sub.depth_m).toFixed(1)} m, ${sub.validation_status}`, 0,
+        () => onPick({ type: "csb", item: sub }));
+    });
 
-      const pointsToShow = adminView ? datasets : datasets.filter((_, i) => i % 3 === 0);
+    NODES.forEach((node) => {
+      const points = datasets.filter((d) => d.node_code === node.code);
+      if (!points.length) return;
 
-      pointsToShow.forEach((point) => {
-        const color = NODE_COLOURS[point.node_code] ?? "#94a3b8";
-        const size = adminView ? 12 : 9;
-        const icon = L.divIcon({
-          html: svgMarker(color, size, adminView),
-          className: "",
-          iconSize: [size * 3, size * 3],
-          iconAnchor: [size * 1.5, size * 1.5],
-          popupAnchor: [0, -(size * 1.5)],
-        });
-        const marker = L.marker([Number(point.lat), Number(point.lon)], { icon });
-        marker.bindPopup(officialPopup(point, adminView), { maxWidth: 300 });
-        marker.on("click", () => onPointClick({ type: "dataset", item: point }));
-        marker.addTo(map);
-      });
+      if (!close) {
+        const lat = points.reduce((t, p) => t + Number(p.lat), 0) / points.length;
+        const lon = points.reduce((t, p) => t + Number(p.lon), 0) / points.length;
+        add(lat, lon, 46, `<div class="buoy" style="--tone:${node.color}">${points.length}<b>${node.place}</b></div>`,
+          `${node.place}: ${points.length} soundings. Zoom in.`, 1000, () => flyToSurvey(L, map, points));
+        return;
+      }
 
-      submissions.forEach((sub) => {
-        if (sub.validation_status === "rejected") return;
-        const color = CSB_COLOURS[sub.validation_status] ?? "#94a3b8";
-        const icon = L.divIcon({
-          html: svgMarker(color, 7, false),
-          className: "",
-          iconSize: [21, 21],
-          iconAnchor: [10, 10],
-          popupAnchor: [0, -10],
-        });
-        const marker = L.marker([Number(sub.lat), Number(sub.lon)], { icon });
-        marker.bindPopup(csbPopup(sub), { maxWidth: 280 });
-        marker.on("click", () => onPointClick({ type: "csb", item: sub }));
-        marker.addTo(map);
+      const shown = navyView ? points : points.filter((_, i) => i % 3 === 0);
+      shown.forEach((point) => {
+        const picked = selected?.type === "dataset" && selected.item.id === point.id;
+        add(Number(point.lat), Number(point.lon), 40,
+          `<div class="sounding${picked ? " is-picked" : ""}" style="--tone:${node.color}">${soundingHtml(Number(point.depth_m), navyView)}</div>`,
+          `${node.country}, ${Number(point.depth_m).toFixed(1)} m`, 500,
+          () => onPick({ type: "dataset", item: point }));
       });
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [datasets, submissions, adminView]);
 
-  return <div ref={containerRef} className="w-full h-full" />;
+    return () => { layer.remove(); };
+  }, [L, datasets, submissions, navyView, close, selected, onPick]);
+
+  return <div ref={containerRef} className="z-0 h-full w-full" />;
+}
+
+function flyToSurvey(L: typeof import("leaflet"), map: import("leaflet").Map, points: DataPoint[]) {
+  const bounds = L.latLngBounds(points.map((p) => [Number(p.lat), Number(p.lon)]));
+  // Keep the survey clear of the filter panel on wide screens.
+  const left = map.getSize().x > 768 ? 330 : 40;
+  map.flyToBounds(bounds, { paddingTopLeft: [left, 60], paddingBottomRight: [60, 60], maxZoom: 13, duration: 1.8 });
 }
 
 function setBaseLayer(
   L: typeof import("leaflet"),
   map: import("leaflet").Map,
   themeId: MapThemeId,
-  tileLayerRef: { current: import("leaflet").TileLayer | null },
-  labelLayerRef: { current: import("leaflet").TileLayer | null },
+  baseRef: { current: import("leaflet").LayerGroup | null },
   containerRef: { current: HTMLDivElement | null },
 ) {
-  const theme = MAP_THEMES[themeId] ?? MAP_THEMES.voyager;
+  const theme = MAP_THEMES[themeId] ?? MAP_THEMES.ocean;
+  baseRef.current?.remove();
 
-  if (tileLayerRef.current) {
-    map.removeLayer(tileLayerRef.current);
-    tileLayerRef.current = null;
+  const attribution = `${theme.attribution} | African MSDI`;
+  const layers = [L.tileLayer(theme.url, { attribution, maxZoom: theme.maxZoom })];
+  if (theme.labelsUrl) layers.push(L.tileLayer(theme.labelsUrl, { maxZoom: theme.maxZoom, pane: "overlayPane" }));
+  if (theme.closeUp) {
+    layers.push(L.tileLayer(MAP_THEMES[theme.closeUp].url, { minZoom: theme.maxZoom + 1, maxZoom: 17 }));
   }
-
-  if (labelLayerRef.current) {
-    map.removeLayer(labelLayerRef.current);
-    labelLayerRef.current = null;
-  }
-
-  const layer = L.tileLayer(theme.url, {
-    attribution: `${theme.attribution} | African MSDI`,
-    maxZoom: theme.maxZoom ?? 19,
-  });
-
-  layer.addTo(map);
-  tileLayerRef.current = layer;
-
-  if (theme.labelsUrl) {
-    const labels = L.tileLayer(theme.labelsUrl, {
-      attribution: "",
-      maxZoom: theme.maxZoom ?? 19,
-      pane: "overlayPane",
-    });
-    labels.addTo(map);
-    labelLayerRef.current = labels;
-  }
-
+  baseRef.current = L.layerGroup(layers).addTo(map);
   containerRef.current?.style.setProperty("--map-bg", theme.background);
+}
+
+function clamp(v: number, max: number) {
+  return Math.max(0, Math.min(v, Math.max(0, max)));
 }
 
 function makeDraggable(el: HTMLDivElement, handle: HTMLElement, storageKey: string) {
   const existing = safeParsePos(localStorage.getItem(storageKey));
   if (existing) {
-    el.style.left = `${existing.x}px`;
-    el.style.top = `${existing.y}px`;
+    // A position saved on a bigger screen must not strand the control off this one.
+    el.style.left = `${clamp(existing.x, el.parentElement!.clientWidth - el.offsetWidth)}px`;
+    el.style.top = `${clamp(existing.y, el.parentElement!.clientHeight - el.offsetHeight)}px`;
   } else {
-    el.style.left = "unset";
     el.style.right = "12px";
-    el.style.top = "70px";
+    el.style.top = "24px";
   }
 
   let dragging = false;
@@ -273,8 +220,9 @@ function makeDraggable(el: HTMLDivElement, handle: HTMLElement, storageKey: stri
     const rect = el.getBoundingClientRect();
     startX = e.clientX;
     startY = e.clientY;
-    startLeft = rect.left;
-    startTop = rect.top;
+    const host = el.parentElement!.getBoundingClientRect();
+    startLeft = rect.left - host.left;
+    startTop = rect.top - host.top;
 
     el.style.right = "unset";
     el.style.left = `${startLeft}px`;
@@ -287,8 +235,8 @@ function makeDraggable(el: HTMLDivElement, handle: HTMLElement, storageKey: stri
     if (!dragging) return;
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
-    const x = Math.max(0, startLeft + dx);
-    const y = Math.max(0, startTop + dy);
+    const x = clamp(startLeft + dx, el.parentElement!.clientWidth - el.offsetWidth);
+    const y = clamp(startTop + dy, el.parentElement!.clientHeight - el.offsetHeight);
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
     e.stopPropagation();
@@ -333,63 +281,4 @@ function safeParsePos(raw: string | null): { x: number; y: number } | null {
   } catch {
     return null;
   }
-}
-
-function officialPopup(p: DataPoint, isAdmin: boolean): string {
-  const flags: Record<string, string> = { NG: "ðŸ‡³ðŸ‡¬", KE: "ðŸ‡°ðŸ‡ª", ZA: "ðŸ‡¿ðŸ‡¦" };
-  const flag = flags[p.node_code] ?? "ðŸŒ";
-  const color = NODE_COLOURS[p.node_code] ?? "#94a3b8";
-  const depth = isAdmin ? `${Number(p.depth_m).toFixed(3)} m` : `${Number(p.depth_m).toFixed(1)} m`;
-  const coords = isAdmin
-    ? `${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}`
-    : `${Number(p.lat).toFixed(2)}, ${Number(p.lon).toFixed(2)} (decimated)`;
-
-  return `<div style="font-family:'DM Sans',sans-serif;font-size:13px">
-    <div style="display:flex;align-items:center;gap:7px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.1)">
-      <span style="font-size:18px">${flag}</span>
-      <div>
-        <div style="font-weight:600;color:#e2e8f0">${p.node_country}</div>
-        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:${color}">${p.dataset_id}</div>
-      </div>
-    </div>
-    <div style="margin-bottom:8px;padding:3px 8px;background:${isAdmin ? "rgba(239,68,68,0.12)" : "rgba(148,163,184,0.08)"};border:1px solid ${isAdmin ? "rgba(239,68,68,0.35)" : "rgba(148,163,184,0.2)"};border-radius:4px;font-size:10px;font-family:'JetBrains Mono',monospace;color:${isAdmin ? "#f87171" : "#94a3b8"}">
-      ${isAdmin ? "ðŸª– MILITARY VIEW Â· FULL RESOLUTION" : "ðŸŒ PUBLIC VIEW Â· DECIMATED DATA"}
-    </div>
-    <table style="width:100%;border-collapse:collapse;font-size:12px">
-      <tr><td style="color:#94a3b8;padding:2px 0">Custodian</td><td style="color:#e2e8f0;text-align:right;padding-left:8px">${p.custodian}</td></tr>
-      <tr><td style="color:#94a3b8;padding:2px 0">Survey date</td><td style="color:#e2e8f0;text-align:right;padding-left:8px">${p.survey_date ?? "Unknown"}</td></tr>
-      <tr><td style="color:#94a3b8;padding:2px 0">Depth</td><td style="color:${isAdmin ? "#0ea5e9" : "#e2e8f0"};text-align:right;padding-left:8px;font-family:'JetBrains Mono',monospace;font-weight:${isAdmin ? "700" : "400"}">${depth}</td></tr>
-      <tr><td style="color:#94a3b8;padding:2px 0">Coords</td><td style="color:${isAdmin ? "#7dd3fc" : "#475569"};text-align:right;padding-left:8px;font-family:'JetBrains Mono',monospace;font-size:11px">${coords}</td></tr>
-    </table>
-    <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:#94a3b8">
-      ${isAdmin ? "ðŸ” Air-gapped Sovereign Cloud Â· Full resolution" : "ðŸ”’ Toggle Military View for full data"}
-    </div>
-  </div>`;
-}
-
-function csbPopup(sub: CsbSubmission): string {
-  const cfg: Record<string, { label: string; c: string; bg: string }> = {
-    validated: { label: "VALIDATED", c: "#fb923c", bg: "rgba(251,146,60,0.15)" },
-    flagged: { label: "FLAGGED", c: "#94a3b8", bg: "rgba(148,163,184,0.15)" },
-    rejected: { label: "REJECTED", c: "#6b7280", bg: "rgba(107,114,128,0.15)" },
-  };
-
-  const s = cfg[sub.validation_status] ?? cfg.flagged;
-  return `<div style="font-family:'DM Sans',sans-serif;font-size:13px">
-    <div style="display:flex;align-items:center;gap:7px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.1)">
-      <span style="font-size:18px">ðŸ›³</span>
-      <div>
-        <div style="font-weight:600;color:#e2e8f0">VOO Edge-Node Data</div>
-        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#fb923c">CSB-${sub.id} Â· ${sub.vessel_id}</div>
-      </div>
-    </div>
-    <table style="width:100%;border-collapse:collapse;font-size:12px">
-      <tr><td style="color:#94a3b8;padding:2px 0">ML Status</td><td style="text-align:right;padding-left:8px"><span style="background:${s.bg};color:${s.c};padding:1px 6px;border-radius:4px;font-size:11px;font-weight:600">${s.label}</span></td></tr>
-      <tr><td style="color:#94a3b8;padding:2px 0">Depth</td><td style="color:#0ea5e9;text-align:right;padding-left:8px;font-family:'JetBrains Mono',monospace;font-weight:700">${Number(sub.depth_m).toFixed(1)} m</td></tr>
-      <tr><td style="color:#94a3b8;padding:2px 0">Vessel</td><td style="color:#e2e8f0;text-align:right;padding-left:8px">${sub.vessel_id}</td></tr>
-    </table>
-    <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:#94a3b8;font-style:italic">
-      ML QC: ${sub.validation_reason?.slice(0, 110) ?? ""}...
-    </div>
-  </div>`;
 }
